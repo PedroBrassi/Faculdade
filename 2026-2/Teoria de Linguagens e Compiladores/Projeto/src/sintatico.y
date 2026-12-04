@@ -2,16 +2,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "lexico.c"
-#include "utils.c"
 
-extern FILE *yyin;   // arquivo de entrada (.simples)
-extern FILE *yyout;  // arquivo de saida (.mvs)
-extern int nlinha;   // numero da linha
-int contavar = 0;    // contador de variveis
-int rotulo = 0;      // contador de rotulos
-int tipo;            // tipo da variavel
-#define DEBUG(x) 
+int yylex();
+void yyerror(const char *);
+extern FILE *yyin;
 
 %}
 
@@ -58,22 +52,8 @@ int tipo;            // tipo da variavel
 %%
 programa
     : cabecalho 
-         { fprintf(yyout, "\tINPP\n"); }
       variaveis 
-         { 
-            DEBUG(mostratabela();)
-            empilha(contavar, 'c');
-            if (contavar > 0) {
-               fprintf(yyout, "\tAMEM\t%d\n", contavar);
-            } 
-         }
       T_INICIO lista_comandos T_FIM
-         {
-            int conta = desempilha('c');
-            if (conta > 0) 
-               fprintf(yyout, "\tDMEM\t%d\n", conta);
-            fprintf(yyout, "\tFIMP\n"); 
-         }
     ;
 
 cabecalho
@@ -92,28 +72,12 @@ declaracao_variaveis
 
 tipo
     : T_LOGICO
-      { tipo = LOG; }
     | T_INTEIRO
-      { tipo = INT; }
     ;
 
 lista_variaveis
     : lista_variaveis T_IDENTIF
-      { 
-        strcpy(elemtab.nome, atomo);
-        elemtab.tipo = tipo;
-        elemtab.end = contavar;
-        inseresimbolo(elemtab);
-        contavar++; 
-      }
     | T_IDENTIF
-      { 
-        strcpy(elemtab.nome, atomo);
-        elemtab.tipo = tipo;
-        elemtab.end = contavar;
-        inseresimbolo(elemtab);
-        contavar++; 
-      }
     ;
 
 lista_comandos
@@ -131,148 +95,54 @@ comando
 
 leitura
     : T_LEIA T_IDENTIF
-       {
-        int pos = buscasimbolo(atomo); 
-        fprintf(yyout,"\tLEIA\n");
-        fprintf(yyout,"\tARZG\t%d\n", tabsimb[pos].end); 
-       }
     ;
 
 escrita
     : T_ESCREVA expressao
-       {
-        int t = desempilha('t'); 
-        fprintf(yyout, "\tESCR\n"); 
-       }
     ;
 
 repeticao
-    : T_ENQTO 
-        { 
-            fprintf(yyout, "L%d\tNADA\n", ++rotulo);
-            empilha(rotulo, 'r'); 
-        }
-      expressao 
-      T_FACA 
-        { 
-            int t = desempilha('t');
-            if (t != LOG)
-                yyerror("Incompatibilidade de tipo na repetição");
-            fprintf(yyout, "\tDSVF\tL%d\n", ++rotulo);
-            empilha(rotulo, 'r');
-        }
-      lista_comandos 
-      T_FIMENQTO
-        { 
-            int y = desempilha('r');
-            int x = desempilha('r');
-            fprintf(yyout, "\tDSVS\tL%d\n", x);
-            fprintf(yyout, "L%d\tNADA\n", y);
-        }
+    : T_ENQTO expressao T_FACA 
+      lista_comandos T_FIMENQTO
     ;
 
 selecao
-    : T_SE expressao T_ENTAO
-        { 
-            int t = desempilha('t');
-            if (t != LOG)
-                yyerror("Incompatibilidade de tipo na seleção");
-            fprintf(yyout, "\tDSVF\tL%d\n", ++rotulo);
-            empilha(rotulo, 'r'); 
-        } 
+    : T_SE expressao T_ENTAO 
       lista_comandos T_SENAO 
-        { 
-            int x = desempilha('r');
-            fprintf(yyout, "\tDSVS\tL%d\n", ++rotulo);
-            fprintf(yyout, "L%d\tNADA\n", x);
-            empilha(rotulo, 'r');
-        }
       lista_comandos T_FIMSE
-        { 
-            int y = desempilha('r');
-            fprintf(yyout, "L%d\tNADA\n", y); 
-        }
     ;
 
 atribuicao
-    : T_IDENTIF
-        { 
-            int pos = buscasimbolo(atomo);
-            empilha(pos, 'p');
-        } 
-      T_ATRIB expressao
-        {
-            DEBUG(mostrapilha();)
-            int t = desempilha('t');
-            int pos = desempilha('p'); 
-            if (t != tabsimb[pos].tipo) 
-                yyerror("Incompatibiliade de tipos na atribuição");
-            fprintf(yyout, "\tARZG\t%d\n", tabsimb[pos].end); 
-        }
+    : T_IDENTIF T_ATRIB expressao
     ;
 
 expressao
     : expressao T_VEZES expressao
-        { testatipo (INT, INT, INT); fprintf(yyout, "\tMULT\n"); }
     | expressao T_DIV expressao
-        { testatipo (INT, INT, INT); fprintf(yyout, "\tDIVI\n"); }
     | expressao T_MAIS expressao
-        { testatipo (INT, INT, INT); fprintf(yyout, "\tSOMA\n"); }
     | expressao T_MENOS expressao
-        { testatipo (INT, INT, INT); fprintf(yyout, "\tSUBT\n"); }
     | expressao T_MAIOR expressao
-        { testatipo (INT, INT, LOG); fprintf(yyout, "\tCMMA\n"); }
     | expressao T_MENOR expressao
-        { testatipo (INT, INT, LOG); fprintf(yyout, "\tCMME\n"); }
     | expressao T_IGUAL expressao
-        { testatipo (INT, INT, LOG); fprintf(yyout, "\tCMIG\n"); }
     | expressao T_E expressao
-        { testatipo (LOG, LOG, LOG); fprintf(yyout, "\tCONJ\n"); }
     | expressao T_OU expressao
-        { testatipo (LOG, LOG, LOG); fprintf(yyout, "\tDISJ\n"); }
     | termo
     ;
 
 termo
     : T_IDENTIF
-      { 
-        int pos = buscasimbolo(atomo);
-        fprintf(yyout, "\tCRVG\t%d\n", tabsimb[pos].end);
-        empilha(tabsimb[pos].tipo, 't'); 
-      }
     | T_NUMERO
-      { 
-        fprintf(yyout, "\tCRCT\t%s\n", atomo);
-        empilha(INT, 't'); 
-      }
     | T_V
-      { 
-        fprintf(yyout, "\tCRCT\t1\n");
-        empilha(LOG, 't'); 
-      }
     | T_F
-      { 
-        fprintf(yyout, "\tCRCT\t0\n");
-        empilha(LOG, 't'); 
-      }
     | T_NAO termo
-      { 
-        int t = desempilha('t');
-        if (t != LOG)
-           yyerror("O operando do NAO tem que ser logico");
-        empilha(LOG, 't');
-        fprintf(yyout, "\tNEGA\n"); 
-      }
     | T_ABRE expressao T_FECHA
     ; 
 
 %%
 
-void yyerror(const char *s)
+void yyerror(const char *mensagem)
 {
-    fprintf(stderr, "Erro na linha %d.\n", nlinha);
-    fprintf(stderr, "  %s\n\n", s);
-    exit(10);
+    fprintf(stderr, "Erro Interno: %s\n", mensagem);
 }
 
 static const char *nome_token(yysymbol_kind_t token)
@@ -286,12 +156,12 @@ static const char *nome_token(yysymbol_kind_t token)
         [YYSYMBOL_T_ESCREVA]   = "escreva",
         [YYSYMBOL_T_ENQTO]     = "enquanto",
         [YYSYMBOL_T_FACA]      = "faça",
-        [YYSYMBOL_T_FIMENQTO]  = "fimenquanto",
+        [YYSYMBOL_T_FIMENQTO]  = "fim-enquanto",
         [YYSYMBOL_T_SE]        = "se",
         [YYSYMBOL_T_ENTAO]     = "então",
         [YYSYMBOL_T_SENAO]     = "senão",
-        [YYSYMBOL_T_FIMSE]     = "fimse",
-        [YYSYMBOL_T_ATRIB]     = "atribuição (<-)",
+        [YYSYMBOL_T_FIMSE]     = "fim-se",
+        [YYSYMBOL_T_ATRIB]     = "atribuição",
         [YYSYMBOL_T_VEZES]     = "'*'",
         [YYSYMBOL_T_DIV]       = "'/'",
         [YYSYMBOL_T_MAIS]      = "'+'",
@@ -326,7 +196,7 @@ static int yyreport_syntax_error(const yypcontext_t *ctx)
 
     token = yypcontext_token(ctx);
 
-    fprintf(stderr, "Erro de sintaxe na linha %d.\n", nlinha);
+    fprintf(stderr, "Erro de sintaxe.\n");
     fprintf(stderr, "  Símbolo encontrado: %s\n",
             nome_token(token));
 
@@ -345,22 +215,11 @@ static int yyreport_syntax_error(const yypcontext_t *ctx)
 }
 
 int main(int argc, char *argv[]) {
-    char nameIn[100], nameOut[100], *s;
     if (argc < 2) {
-        printf("Uso:\n \t%s <nomeprog[.simples]>\n\n", argv[0]);
+        printf("Uso:\n \t%s <nomeprog.simples>\n\n", argv[0]);
         exit(20);
     }
-    s = strstr(argv[1],".simples");
-    if (s) {
-        *s = 0;
-    }
-    strcpy(nameIn, argv[1]);
-    strcpy(nameOut, argv[1]);
-    strcat(nameOut, ".mvs");
-    strcat(nameIn, ".simples");
-    yyin = fopen(nameIn, "rt");
-    yyout = fopen(nameOut, "wt");
+    yyin = fopen(argv[1], "rt");
     yyparse();
     fclose(yyin);
-    fclose(yyout);
 }

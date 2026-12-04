@@ -1,69 +1,60 @@
-%{
-#include "sintatico.h"
-int nlinha = 1;
-char atomo[30];
-void yyerror(const char *);
-
-%}
-
-identificador [a-zA-Z]([a-zA-Z]|[0-9])*
+identificador [a-zA-Z]([a-zA-Z0-9])*
 numero [0-9]+
 espaco [ \t]+
 novalinha [\n]
 
+%x coment
+
+%{
+    int nlin = 1;
+%}
+
 %%
-programa          { return T_PROG; }
-inicio            { return T_INICIO; }
-fimprograma       { return T_FIM; }
-leia              { return T_LEIA; }
-escreva           { return T_ESCREVA; }
-se                { return T_SE; }
-entao             { return T_ENTAO; }
-senao             { return T_SENAO; }
-fimse             { return T_FIMSE; }
-enquanto          { return T_ENQTO; }
-faca              { return T_FACA; }
-fimenquanto       { return T_FIMENQTO; }
+programa      printf("%3d|%11s: reservada\n", nlin, yytext);
+inicio        printf("%3d|%11s: reservada\n", nlin, yytext);
+fimprograma   printf("%3d|%11s: reservada\n", nlin, yytext);
+leia          printf("%3d|%11s: reservada\n", nlin, yytext);
+escreva       printf("%3d|%11s: reservada\n", nlin, yytext);
+se            printf("%3d|%11s: reservada\n", nlin, yytext);
+entao         printf("%3d|%11s: reservada\n", nlin, yytext);
+senao         printf("%3d|%11s: reservada\n", nlin, yytext);
+fimse         printf("%3d|%11s: reservada\n", nlin, yytext);
+enquanto      printf("%3d|%11s: reservada\n", nlin, yytext);
+fimenquanto   printf("%3d|%11s: reservada\n", nlin, yytext);
+inteiro       printf("%3d|%11s: reservada (tipo)\n", nlin, yytext);
+logico        printf("%3d|%11s: reservada (tipo)\n", nlin, yytext);
 
-inteiro           { return T_INTEIRO; }
-logico            { return T_LOGICO; }
+"+"          printf("%3d|%11s: soma\n", nlin, yytext);
+"-"          printf("%3d|%11s: subtracao\n", nlin, yytext);
+"*"          printf("%3d|%11s: multiplicacao\n", nlin, yytext);
+"<-"         printf("%3d|%11s: atribuicao\n", nlin, yytext);
+div          printf("%3d|%11s: divisao\n", nlin, yytext);
+">"          printf("%3d|%11s: maior\n", nlin, yytext);
+"<"          printf("%3d|%11s: menor\n", nlin, yytext);
+"="          printf("%3d|%11s: igual\n", nlin, yytext);
+e            printf("%3d|%11s: e logico\n", nlin, yytext);
+ou           printf("%3d|%11s: ou logico\n", nlin, yytext);
+nao          printf("%3d|%11s: negacao\n", nlin, yytext);
+"("          printf("%3d|%11s: abre\n", nlin, yytext);
+")"          printf("%3d|%11s: fecha\n", nlin, yytext);
 
-V                 { return T_V; }
-F                 { return T_F; }
+"V"          printf("%3d|%11s: constante\n", nlin, yytext);
+"F"          printf("%3d|%11s: constante\n", nlin, yytext);
 
-"+"               { return T_MAIS; }
-"-"               { return T_MENOS; }
-"*"               { return T_VEZES; }
-div               { return T_DIV; }
-">"               { return T_MAIOR; }
-"<"               { return T_MENOR; }
-"="               { return T_IGUAL; }
-E                 { return T_E; }
-OU                { return T_OU; }
-NAO               { return T_NAO; }
-"<-"              { return T_ATRIB; }
-"("               { return T_ABRE;}
-")"               { return T_FECHA; }
+"//".*          ;
+"/*"            BEGIN(coment);
+<coment>"*/"    BEGIN(INITIAL);
+<coment>.       ; 
+<coment>\n      nlin++;
 
-{identificador}   { 
-                     strcpy(atomo, yytext);
-                     return T_IDENTIF; 
-                  }
-{numero}          { 
-                     strcpy(atomo, yytext);
-                     return T_NUMERO; 
-                  }
-{espaco}          {  }
-{novalinha}       {  nlinha++; }
+{identificador}   printf("%3d|%11s: identificador\n", nlin, yytext);
+{numero}          printf("%3d|%11s: numero\n", nlin, yytext);
+{espaco}          ;
+{novalinha}       nlin++;
 
-.                 { 
-                      char msg[100];
-                      sprintf(msg, "  símbolo %s desconhecido!", yytext);
-                      yyerror(msg); 
-                  }
 %%
-
-
-int yywrap() {
-  return 1;
+int yywrap() { return 1; }
+int main () {
+    yylex();
+    return 0;
 }
