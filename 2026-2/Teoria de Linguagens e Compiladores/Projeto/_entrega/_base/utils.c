@@ -1,6 +1,17 @@
+/*+--------------------------------------------------------------------
+ | UNIFAL-MG - Universidade Federal de Alfenas
+ | Bacharelado em Ciência da Computação
+ |
+ | Trabalho   : Função com retorno
+ | Disciplina : Teoria de Linguagens e Compiladores
+ | Professor  : Luiz Eduardo da Silva
+ | Aluno      : Pedro Brassi Luccas
+ | Matrícula  : 2022.2.08.009
+ | Data       : 05/12/2026
+ +--------------------------------------------------------------------*/
+
 #include <stdio.h>
 
-extern FILE *stderr;
 extern int nlinha;
 
 void yyerror(const char *);
@@ -74,16 +85,22 @@ typedef struct
 tiptab elemtab, tabsimb[TAMTAB];
 int topotab = -1;
 
-void inseresimbolo(tiptab elem)
+int inseresimbolo(tiptab elem, int primeiro)
 {
-    int i;
-    for (i = topotab; i >= 0 && strcmp(elem.nome, tabsimb[i].nome) != 0; i--)
-        ;
-    if (i != -1)
-    {
-        yyerror("Identificador duplicado");
+    for (int i = topotab; i >= primeiro; i--) {
+        if (strcmp(elem.nome, tabsimb[i].nome) == 0) {
+            yyerror("Identificador duplicado");
+            return 0;
+        }
     }
+
+    if (topotab + 1 >= TAMTAB) {
+        yyerror("Tabela de simbolos cheia");
+        return 0;
+    }
+
     tabsimb[++topotab] = elem;
+    return 1;
 }
 
 int buscasimbolo(char *nome)
@@ -103,7 +120,7 @@ void mostratabela()
     printf("%10s %3s %3s\n", "Nome", "Tipo", "End");
     for (int i = 0; i <= topotab; i++)
     {
-        printf("%10s %3d %3d\n", 
+        printf("%10s %3d %3d\n",
              tabsimb[i].nome, tabsimb[i].tipo, tabsimb[i].end);
     }
 }
